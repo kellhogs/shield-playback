@@ -30,10 +30,16 @@ Die Shield muss beim Einrichten an sein. Fragt der Fernseher, ob Debugging erlau
 
 Attribute:
 
-- `app_id`: App, die abspielt
+- `app_id`, `app_name`: App, die abspielt
 - `media_title`: Titel, falls die App einen meldet
+- `media_artist`: Künstler (Spotify, YouTube Music), sonst `subtitle`
+- `media_position`: Abspielposition
 - `foreground_app`: App im Vordergrund
 - `sessions`: alle Media-Sessions, zur Fehlersuche
+
+### Mehr Infos bei Moonfin und Jellyfin
+
+Ist die Jellyfin-Integration eingerichtet, kommen Titel, Serie, Staffel, Folge, Länge und Cover von dort. Der Name der Jellyfin-Entität muss "Shield" enthalten. Ob gespielt oder pausiert wird, meldet weiterhin die Shield selbst.
 
 Alte pausierte Sitzungen anderer Apps werden ignoriert. Abgefragt wird jede Sekunde, im Standby alle 5 Sekunden.
 
@@ -41,6 +47,7 @@ Alte pausierte Sitzungen anderer Apps werden ignoriert. Abgefragt wird jede Seku
 
 - Die Integration zeigt nur an und steuert nichts.
 - Netflix gibt weder Titel noch Folge heraus.
+- Die Gesamtlänge gibt es nur über Jellyfin. Ohne sie zeigt Home Assistant keinen Fortschrittsbalken.
 - Ausprobiert mit Netflix auf einer NVIDIA Shield. Andere Apps sollten funktionieren, sind aber noch nicht geprüft.
 
 ## Fehlersuche

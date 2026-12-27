@@ -1,14 +1,16 @@
 """Nachgebaute Shield: Dump-Texte und ein kleiner ADB-Server."""
 
-import asyncio, struct
+import asyncio, struct, time
 
 NETFLIX = "com.netflix.ninja"
 SPOTIFY = "com.spotify.tv.android"
 PRIME = "com.amazon.amazonvideo.livingroom"
 
 
-def sess(pkg, code, title=None, active=True, fmt="old"):
-    st = f"state=PlaybackState {{state={code}, position=33, buffered position=0, speed=1.0, updated=9, actions=3, custom actions=[], active item id=-1, error=null}}"
+def sess(
+    pkg, code, title=None, active=True, fmt="old", pos=33000, upd=900000, speed=1.0
+):
+    st = f"state=PlaybackState {{state={code}, position={pos}, buffered position=0, speed={speed}, updated={upd}, actions=3, custom actions=[], active item id=-1, error=null}}"
     if fmt == "new":
         st = st.replace(f"{{state={code},", f"{{state=PLAYING({code}),")
     if code is None:
@@ -28,7 +30,7 @@ def out(*sessions, awake="Awake", fg=NETFLIX, end=True):
             "##FOREGROUND",
             f"    mResumedActivity: ActivityRecord{{1a2b u0 {fg}/.MainActivity t12}}",
         ]
-    l += ["##MEDIA"]
+    l += ["##UPTIME", "1000.5 5.0", "##MEDIA"]
     for s in sessions:
         l += s
     if end:
@@ -47,6 +49,12 @@ class Server:
         s.output = out()
         s.commands = []
         s.conns = []
+        s.t0 = time.monotonic()
+
+    def render(s):
+        # Die Uhr der Shield läuft wie in echt weiter
+        up = 1000.5 + time.monotonic() - s.t0
+        return s.output.replace("1000.5 5.0", f"{up:.2f} 5.0")
 
     async def start(s):
         s.srv = await asyncio.start_server(s.h, "127.0.0.1", 0)
@@ -77,7 +85,7 @@ class Server:
                 elif c == A["OPEN"]:
                     s.commands.append(d)
                     send("OKAY", 7, a)
-                    send("WRTE", 7, a, s.output.encode())
+                    send("WRTE", 7, a, s.render().encode())
                     send("CLSE", 7, a)
                 await w.drain()
         except (asyncio.IncompleteReadError, ConnectionError):

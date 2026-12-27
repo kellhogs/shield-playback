@@ -6,12 +6,14 @@ import asyncio
 import logging
 import time
 from collections.abc import Callable
+from datetime import UTC, datetime
 
 from .adb import ShieldAdb, ShieldAdbError, ShieldAuthError
 from .const import (
     FOREGROUND_EVERY,
     POLL_ASLEEP,
     POLL_AWAKE,
+    POSITION_TOLERANCE,
     RETRY_MAX,
     RETRY_MIN,
     UNAVAILABLE_AFTER,
@@ -30,6 +32,9 @@ class ShieldMonitor:
         self.available = False
         self.sessions: tuple[Session, ...] = ()
         self.last_error: str | None = None
+        self.position: float | None = None
+        self.position_at: datetime | None = None
+        self._position_clock = 0.0
         self._last_success: float | None = None
         self._listeners: list[Callable[[], None]] = []
         self._polls = 0
@@ -50,7 +55,13 @@ class ShieldMonitor:
         return lambda: self._listeners.remove(listener)
 
     def _snapshot(self) -> tuple:
-        return (self.available, self.playback, self.foreground, self.sessions)
+        return (
+            self.available,
+            self.playback,
+            self.foreground,
+            [(s.package, s.state) for s in self.sessions],
+            self.position_at,
+        )
 
     async def poll_once(self) -> None:
         """Einmal abfragen und bei einer Änderung melden."""
@@ -76,9 +87,28 @@ class ShieldMonitor:
         self.last_error = None
         self.available = True
         self.sessions = reading.sessions if reading.awake else ()
+        previous = self.playback
         self.tracker.update(reading)
+        self._update_position(previous)
         if self._snapshot() != before:
             self._notify()
+
+    def _update_position(self, previous: Playback) -> None:
+        """Position nur neu melden, wenn sie nicht einfach weitergelaufen ist."""
+        now = time.monotonic()
+        position = self.tracker.position
+        if position is None:
+            self.position = self.position_at = None
+            return
+        if self.position is not None and self.playback == previous:
+            expected = self.position
+            if self.playback.state == "playing":
+                expected += now - self._position_clock
+            if abs(position - expected) < POSITION_TOLERANCE:
+                return
+        self.position = position
+        self.position_at = datetime.now(UTC)
+        self._position_clock = now
 
     def _notify(self) -> None:
         for listener in list(self._listeners):

@@ -180,3 +180,90 @@ def test_key_reuse(tmp_path):
         adbmod.load_signer(str(tmp_path / "x")).pub_key == a.pub_key
         and not (tmp_path / "x" / D).exists()
     )
+
+
+def test_description():
+    from custom_components.shield_playback.session import split_description as f
+
+    assert f("Pumped Up Kicks, ortoPilot, null") == ("Pumped Up Kicks", "ortoPilot")
+    assert f("A, B, C, X, null") == ("A, B, C", "X")
+    assert f("Film, null, null") == ("Film", None)
+    assert f("null, null, null") == (None, None)
+    assert f("Film, Sub, Text, mit Komma") == ("Film", None)
+
+
+def test_position():
+    t = PlaybackTracker()
+    t.update(parse_output(out(sess(NETFLIX, 3))))
+    assert t.position == pytest.approx(133.5)
+    t.update(parse_output(out(sess(NETFLIX, 2))))
+    assert t.position == 33
+    t.update(parse_output(out(sess(NETFLIX, 3, pos=-1))))
+    assert t.position is None
+    t.update(parse_output(out(sess(NETFLIX, 3, upd=99999999))))
+    assert t.position == 33
+
+
+async def test_metadata(hass, server):
+    from homeassistant.helpers import entity_registry as er
+
+    moonfin = "org.moonfin.androidtv"
+    me = "media_player.shield_playback"
+    server.output = out(sess(SPOTIFY, 3, "Song"), fg=SPOTIFY)
+    e = MockConfigEntry(
+        domain=D,
+        title="Shield Playback",
+        data={"host": "127.0.0.1", "port": server.port},
+    )
+    e.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(e.entry_id)
+    a = (await wait(hass, lambda s: s.state == "playing")).attributes
+    assert (a["media_title"], a["media_artist"]) == ("Song", "Artist")
+    assert a["app_name"] == "Spotify" and 133 <= a["media_position"] <= 135
+
+    # Gleichmäßiges Weiterlaufen erzeugt keine neuen Zustände, ein Sprung schon
+    seen = []
+    hass.bus.async_listen("state_changed", lambda ev: seen.append(ev))
+    await asyncio.sleep(0.3)
+    assert not seen
+    server.output = out(sess(SPOTIFY, 3, "Song", pos=500000), fg=SPOTIFY)
+    await wait(hass, lambda s: s.attributes["media_position"] >= 600)
+
+    server.output = out(sess(PRIME, 3, "PrimeVideo"))
+    s = await wait(hass, lambda s: s.attributes.get("app_name") == "Prime Video")
+    assert "media_title" not in s.attributes
+
+    # Moonfin: Infos aus Jellyfin, Status und Position weiter von der Shield
+    reg = er.async_get(hass)
+    add = lambda uid, name: (
+        reg.async_get_or_create(
+            "media_player", "jellyfin", uid, suggested_object_id=name
+        ).entity_id
+    )
+    jellyfin, other = add("1", "virtuell_shield"), add("2", "chrome")
+    server.output = out(sess(moonfin, 3))
+    await wait(hass, lambda s: s.attributes.get("app_id") == moonfin)
+    hass.states.async_set(
+        jellyfin,
+        "playing",
+        {
+            "media_title": "Folge",
+            "media_series_title": "Serie",
+            "media_season": 2,
+            "media_episode": 3,
+            "media_duration": 3000,
+            "media_content_type": "tvshow",
+            "entity_picture": "/api/media_player_proxy/x",
+        },
+    )
+    hass.states.async_set(other, "playing", {"media_title": "Falsch"})
+    await asyncio.sleep(0.1)
+    a = hass.states.get(me).attributes
+    assert (a["media_title"], a["media_series_title"]) == ("Folge", "Serie")
+    assert (a["media_season"], a["media_episode"]) == (2, 3)
+    assert a["media_duration"] == 3000 and 133 <= a["media_position"] <= 140
+    assert a["entity_picture"] == "/api/media_player_proxy/x"
+    hass.states.async_set(jellyfin, "unavailable")
+    await asyncio.sleep(0.1)
+    a = hass.states.get(me).attributes
+    assert "media_title" not in a and "entity_picture" not in a
