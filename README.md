@@ -6,9 +6,9 @@ Home Assistant integration that reports reliably whether something is playing on
 
 Meldet Home Assistant, ob auf der NVIDIA Shield etwas läuft, auch bei Apps, die keinen Titel melden (z. B. Netflix). Auf der Shield muss nichts installiert werden, nur das Netzwerk-Debugging (ADB) muss an sein.
 
-## Installation über HACS
+## Installation über den Marketplace (früher HACS)
 
-1. HACS > drei Punkte > **Benutzerdefinierte Repositories**
+1. Marketplace (bis Home Assistant 2026.10: HACS) öffnen und ein benutzerdefiniertes Repository hinzufügen
 2. `https://github.com/kellhogs/shield-playback` eintragen, Typ **Integration**
 3. **Shield Playback** herunterladen und Home Assistant neu starten
 4. **Einstellungen > Geräte & Dienste > Integration hinzufügen > Shield Playback**
