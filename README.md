@@ -52,3 +52,5 @@ ADB gibt weitreichenden Zugriff auf die Shield. Schalte das Netzwerk-Debugging n
 ---
 
 Unabhängiges Projekt, nicht mit NVIDIA oder Netflix verbunden.
+
+Lizenz: MIT
