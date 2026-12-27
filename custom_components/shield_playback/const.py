@@ -2,6 +2,11 @@
 
 DOMAIN = "shield_playback"
 DEFAULT_PORT = 5555
+CONF_USE_JELLYFIN = "use_jellyfin"
+CONF_JELLYFIN_PLAYERS = "jellyfin_players"
+CONF_JELLYFIN_EXCLUDED = "jellyfin_excluded"
+CONF_USE_RECEIVER = "use_receiver"
+CONF_RECEIVER = "receiver"
 SCREENSAVER_APP = "com.google.android.backdrop"
 
 POLL_AWAKE = 1.0  # Sekunden zwischen zwei Abfragen, solange die Shield wach ist

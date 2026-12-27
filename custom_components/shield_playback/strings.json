@@ -8,14 +8,44 @@
           "host": "IP address",
           "port": "ADB port"
         }
+      },
+      "sources": {
+        "title": "Additional sources",
+        "description": "For Moonfin and Jellyfin, cover, duration, season and episode can come from Home Assistant's Jellyfin integration. Seeking also needs it. When switched off, all data comes from the Shield only. The AV receiver adds a sensor with the sound mode it is using, for example Dolby Atmos.",
+        "data": {
+          "use_jellyfin": "Use Jellyfin",
+          "jellyfin_players": "Jellyfin players of this Shield",
+          "use_receiver": "Use AV receiver",
+          "receiver": "AV receiver"
+        }
       }
     },
     "error": {
       "cannot_connect": "The Shield does not answer. Is it switched on and is network debugging enabled?",
-      "not_authorized": "The connection was not allowed on the TV. Try again and confirm the prompt."
+      "not_authorized": "The connection was not allowed on the TV. Try again and confirm the prompt.",
+      "no_player": "Select at least one player or switch Jellyfin off.",
+      "no_receiver": "Select a receiver or switch the AV receiver off."
     },
     "abort": {
       "already_configured": "This Shield is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Additional sources",
+        "description": "For Moonfin and Jellyfin, cover, duration, season and episode can come from Home Assistant's Jellyfin integration. Seeking also needs it. When switched off, all data comes from the Shield only. The AV receiver adds a sensor with the sound mode it is using, for example Dolby Atmos.",
+        "data": {
+          "use_jellyfin": "Use Jellyfin",
+          "jellyfin_players": "Jellyfin players of this Shield",
+          "use_receiver": "Use AV receiver",
+          "receiver": "AV receiver"
+        }
+      }
+    },
+    "error": {
+      "no_player": "Select at least one player or switch Jellyfin off.",
+      "no_receiver": "Select a receiver or switch the AV receiver off."
     }
   },
   "entity": {
@@ -42,6 +72,9 @@
       },
       "sound_mode": {
         "name": "Sound mode"
+      },
+      "receiver_sound_mode": {
+        "name": "Receiver sound mode"
       }
     }
   }

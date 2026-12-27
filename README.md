@@ -39,7 +39,13 @@ Attribute:
 
 ### Mehr Infos bei Moonfin und Jellyfin
 
-Ist die Jellyfin-Integration eingerichtet, kommen Titel, Serie, Staffel, Folge, Länge und Cover von dort. Der Name der Jellyfin-Entität muss "Shield" enthalten. Ob gespielt oder pausiert wird, meldet weiterhin die Shield selbst.
+Ist in Home Assistant die Jellyfin-Integration eingerichtet, können Titel, Serie, Staffel, Folge, Länge und Cover von dort kommen. Ob gespielt oder pausiert wird, meldet weiterhin die Shield selbst.
+
+- Jellyfin-Player mit "Shield" im Namen werden automatisch gefunden und genutzt.
+- Heißt dein Player anders, wähle ihn in den Einstellungen der Integration aus.
+- Legt Jellyfin später neue Player mit "Shield" im Namen an, kommen sie automatisch dazu. Abgewählte bleiben draußen.
+- Wird kein Player gefunden, ist Jellyfin aus. Alles andere funktioniert trotzdem.
+- Unter **Jellyfin nutzen** lässt es sich ganz abschalten. Dann kommen alle Daten nur von der Shield.
 
 ## Steuerung
 
@@ -56,6 +62,9 @@ Die Lautstärke steuert die Integration nicht. Dafür ist der Verstärker oder F
 - **Bildschirmschoner** (an/aus)
 - **Temperatur**, **freier Speicher** und **letzter Neustart**, alle 5 Minuten aktualisiert
 - **Tonmodus**: Format, das die Shield gerade ausgibt, z. B. Dolby Digital Plus oder PCM 5.1
+- **Tonmodus Receiver** (optional): Modus, mit dem der AV-Receiver den Ton wiedergibt, z. B. Dolby Atmos
+
+Ein Denon- oder Marantz-Receiver aus der Integration "Denon AVR" wird automatisch gefunden und genutzt. Ein anderer Receiver lässt sich in den Einstellungen auswählen, und mit **AV-Receiver nutzen** lässt sich der Sensor abschalten. Ohne Receiver gibt es ihn nicht.
 
 Liest eine Shield-Version einen Wert nicht aus, bleibt der Sensor auf "unbekannt".
 

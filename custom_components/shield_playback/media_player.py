@@ -16,9 +16,8 @@ from homeassistant.components.media_player import (
     MediaPlayerState,
     MediaType,
 )
-from homeassistant.core import Event, HomeAssistant, State, callback
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import (
@@ -45,6 +44,7 @@ from .const import (
     PLACEHOLDER_TITLES,
 )
 from .session import ACTION_NEXT, ACTION_PREVIOUS, ACTION_STOP
+from .sources import active_players, current_session
 
 
 async def async_setup_entry(
@@ -67,6 +67,7 @@ class ShieldPlaybackPlayer(MediaPlayerEntity):
     _unrecorded_attributes = frozenset({"sessions"})
 
     def __init__(self, entry: ShieldConfigEntry) -> None:
+        self._entry = entry
         self._monitor = entry.runtime_data
         self._attr_unique_id = entry.entry_id
         self._attr_device_info = DeviceInfo(
@@ -94,25 +95,10 @@ class ShieldPlaybackPlayer(MediaPlayerEntity):
 
     @callback
     def _other_player_changed(self, event: Event[EventStateChangedData]) -> None:
-        if self._monitor.playback.package in JELLYFIN_APPS and self._is_jellyfin(
-            event.data["entity_id"]
-        ):
+        if self._monitor.playback.package in JELLYFIN_APPS and event.data[
+            "entity_id"
+        ] in active_players(self.hass, self._entry.options):
             self._changed()
-
-    def _is_jellyfin(self, entity_id: str) -> bool:
-        entry = er.async_get(self.hass).async_get(entity_id)
-        return entry is not None and entry.platform == "jellyfin"
-
-    def _jellyfin_state(self) -> State | None:
-        """Jellyfin-Sitzung dieser Shield. Ihr Name muss "Shield" enthalten."""
-        found = [
-            state
-            for state in self.hass.states.async_all(MEDIA_PLAYER_DOMAIN)
-            if state.state in (MediaPlayerState.PLAYING, MediaPlayerState.PAUSED)
-            and "shield" in f"{state.entity_id} {state.name}".lower()
-            and self._is_jellyfin(state.entity_id)
-        ]
-        return max(found, key=lambda state: state.last_updated, default=None)
 
     @callback
     def _refresh(self) -> None:
@@ -129,7 +115,10 @@ class ShieldPlaybackPlayer(MediaPlayerEntity):
         if package and title == PLACEHOLDER_TITLES.get(package):
             title = None
         music = package in MUSIC_APPS
-        jellyfin = self._jellyfin_state() if package in JELLYFIN_APPS else None
+        jellyfin = None
+        if package in JELLYFIN_APPS:
+            players = active_players(self.hass, self._entry.options)
+            jellyfin = current_session(self.hass, players)
         extra: dict[str, Any] = dict(jellyfin.attributes) if jellyfin else {}
 
         self._attr_media_title = extra.get("media_title") or title

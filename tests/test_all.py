@@ -387,3 +387,172 @@ async def test_sensors(hass, server):
     )
 
     assert (await dg(hass, e))["raw"]["surfaceflinger"] == ["roh"]
+
+
+async def test_jellyfin_options(hass, server):
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.shield_playback.sources import active_players
+
+    def suggested(form):
+        return {
+            str(k): (k.description or {}).get("suggested_value")
+            for k in form["data_schema"].schema
+        }
+
+    # Bestehender Eintrag ohne Einstellung und ohne Jellyfin: aus
+    server.output = out(sess("org.moonfin.androidtv", 3, "Film"))
+    e = MockConfigEntry(
+        domain=D,
+        title="Shield Playback",
+        data={"host": "127.0.0.1", "port": server.port},
+    )
+    e.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(e.entry_id)
+    form = await hass.config_entries.options.async_init(e.entry_id)
+    assert suggested(form) == {
+        "use_jellyfin": False,
+        "jellyfin_players": [],
+        "use_receiver": False,
+        "receiver": None,
+    }
+    hass.config_entries.options.async_abort(form["flow_id"])
+
+    # Player werden gefunden, auch wenn sie gerade nicht verfügbar sind: an
+    reg = er.async_get(hass)
+    ids = [
+        reg.async_get_or_create(
+            "media_player", platform, uid, suggested_object_id=name
+        ).entity_id
+        for platform, uid, name in (
+            ("jellyfin", "1", "nvidia_shield_android_tv"),
+            ("jellyfin", "2", "virtuell_shield"),
+            ("jellyfin", "3", "chrome"),
+            ("cast", "4", "shield_2"),
+        )
+    ]
+    form = await hass.config_entries.options.async_init(e.entry_id)
+    assert suggested(form) == {
+        "use_jellyfin": True,
+        "jellyfin_players": ids[:2],
+        "use_receiver": False,
+        "receiver": None,
+    }
+
+    # An ohne Player ist ein Fehler, aus bleibt aus
+    configure = hass.config_entries.options.async_configure
+    form = await configure(form["flow_id"], {"use_jellyfin": True})
+    assert form["errors"] == {"jellyfin_players": "no_player"}
+    done = await configure(
+        form["flow_id"], {"use_jellyfin": False, "jellyfin_players": ids[:2]}
+    )
+    assert done["type"] == "create_entry"
+    await hass.async_block_till_done()
+    assert active_players(hass, e.options) == []
+    hass.states.async_set(ids[0], "playing", {"media_duration": 3000})
+    s = await wait(hass, lambda s: s.attributes.get("app_name") == "Moonfin")
+    await asyncio.sleep(0.2)
+    s = hass.states.get("media_player.shield_playback")
+    assert s.attributes["media_title"] == "Film"
+    assert "media_duration" not in s.attributes
+
+    # Ein anderer Name geht, wenn er ausgewählt ist
+    form = await hass.config_entries.options.async_init(e.entry_id)
+    assert suggested(form)["use_jellyfin"] is False
+    await configure(
+        form["flow_id"], {"use_jellyfin": True, "jellyfin_players": [ids[2]]}
+    )
+    await hass.async_block_till_done()
+    hass.states.async_set(ids[2], "playing", {"media_duration": 4000})
+    await asyncio.sleep(0.3)
+    s = hass.states.get("media_player.shield_playback")
+    assert s.attributes["media_duration"] == 4000
+    new = reg.async_get_or_create(
+        "media_player", "jellyfin", "5", suggested_object_id="nvidia_shield_neu"
+    ).entity_id
+    assert active_players(hass, e.options) == [ids[2], new]
+
+
+async def test_setup_offers_jellyfin(hass, server):
+    from homeassistant.helpers import entity_registry as er
+
+    player = (
+        er.async_get(hass)
+        .async_get_or_create(
+            "media_player", "jellyfin", "1", suggested_object_id="mein_shield"
+        )
+        .entity_id
+    )
+    f = await hass.config_entries.flow.async_init(D, context={"source": "user"})
+    f = await hass.config_entries.flow.async_configure(
+        f["flow_id"], {"host": "127.0.0.1", "port": server.port}
+    )
+    assert f["step_id"] == "sources"
+    options = {
+        "use_jellyfin": True,
+        "jellyfin_players": [player],
+        "use_receiver": False,
+    }
+    f = await hass.config_entries.flow.async_configure(f["flow_id"], options)
+    assert f["type"] == "create_entry" and f["result"].options == {
+        **options,
+        "jellyfin_excluded": [],
+    }
+    await hass.async_block_till_done()
+
+
+async def test_receiver(hass, server):
+    from homeassistant.helpers import entity_registry as er
+
+    reg = er.async_get(hass)
+    ids = {
+        uid: reg.async_get_or_create(
+            "media_player", platform, uid, suggested_object_id=name
+        ).entity_id
+        for platform, uid, name in (
+            ("denonavr", "SN-Zone2", "a_zone_2"),
+            ("denonavr", "SN-Main", "denon"),
+            ("heos", "x", "a_heos"),
+            ("jellyfin", "y", "virtuell_denon"),
+        )
+    }
+    denon = ids["SN-Main"]
+    hass.states.async_set(
+        denon,
+        "on",
+        {"sound_mode_raw": "Dolby Atmos", "sound_mode": "MOVIE", "source": "SHIELD"},
+    )
+    # Bestehender Eintrag ohne Einstellung: Hauptzone wird gefunden
+    server.output = out(sess(NETFLIX, 3))
+    e = MockConfigEntry(
+        domain=D,
+        title="Shield Playback",
+        data={"host": "127.0.0.1", "port": server.port},
+    )
+    e.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(e.entry_id)
+    await hass.async_block_till_done()
+    sensor = reg.async_get_entity_id("sensor", D, f"{e.entry_id}_receiver_sound_mode")
+    s = hass.states.get(sensor)
+    assert s.state == "Dolby Atmos" and s.attributes["source"] == "SHIELD"
+    hass.states.async_set(denon, "on", {"sound_mode": "STEREO"})
+    await hass.async_block_till_done()
+    assert hass.states.get(sensor).state == "STEREO"
+    hass.states.async_set(denon, "off")
+    await hass.async_block_till_done()
+    assert hass.states.get(sensor).state == "unavailable"
+
+    # Abschalten entfernt den Sensor
+    form = await hass.config_entries.options.async_init(e.entry_id)
+    configure = hass.config_entries.options.async_configure
+    form = await configure(
+        form["flow_id"], {"use_jellyfin": False, "use_receiver": True}
+    )
+    assert form["errors"] == {"receiver": "no_receiver"}
+    done = await configure(
+        form["flow_id"],
+        {"use_jellyfin": False, "use_receiver": False, "receiver": denon},
+    )
+    assert done["type"] == "create_entry"
+    await hass.async_block_till_done()
+    assert reg.async_get(sensor) is None

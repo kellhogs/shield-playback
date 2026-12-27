@@ -8,14 +8,44 @@
           "host": "IP-Adresse",
           "port": "ADB-Port"
         }
+      },
+      "sources": {
+        "title": "Zusätzliche Quellen",
+        "description": "Bei Moonfin und Jellyfin können Cover, Länge, Staffel und Folge aus der Jellyfin-Integration von Home Assistant kommen. Auch das Springen im Film braucht sie. Ausgeschaltet kommen alle Daten nur von der Shield. Der AV-Receiver ergänzt einen Sensor mit dem Tonmodus, den er gerade nutzt, zum Beispiel Dolby Atmos.",
+        "data": {
+          "use_jellyfin": "Jellyfin nutzen",
+          "jellyfin_players": "Jellyfin-Player dieser Shield",
+          "use_receiver": "AV-Receiver nutzen",
+          "receiver": "AV-Receiver"
+        }
       }
     },
     "error": {
       "cannot_connect": "Die Shield antwortet nicht. Ist sie an und das Netzwerk-Debugging aktiv?",
-      "not_authorized": "Die Verbindung wurde am Fernseher nicht erlaubt. Versuche es erneut und bestätige die Abfrage."
+      "not_authorized": "Die Verbindung wurde am Fernseher nicht erlaubt. Versuche es erneut und bestätige die Abfrage.",
+      "no_player": "Wähle mindestens einen Player aus oder schalte Jellyfin aus.",
+      "no_receiver": "Wähle einen Receiver aus oder schalte den AV-Receiver aus."
     },
     "abort": {
       "already_configured": "Diese Shield ist schon eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Zusätzliche Quellen",
+        "description": "Bei Moonfin und Jellyfin können Cover, Länge, Staffel und Folge aus der Jellyfin-Integration von Home Assistant kommen. Auch das Springen im Film braucht sie. Ausgeschaltet kommen alle Daten nur von der Shield. Der AV-Receiver ergänzt einen Sensor mit dem Tonmodus, den er gerade nutzt, zum Beispiel Dolby Atmos.",
+        "data": {
+          "use_jellyfin": "Jellyfin nutzen",
+          "jellyfin_players": "Jellyfin-Player dieser Shield",
+          "use_receiver": "AV-Receiver nutzen",
+          "receiver": "AV-Receiver"
+        }
+      }
+    },
+    "error": {
+      "no_player": "Wähle mindestens einen Player aus oder schalte Jellyfin aus.",
+      "no_receiver": "Wähle einen Receiver aus oder schalte den AV-Receiver aus."
     }
   },
   "entity": {
@@ -42,6 +72,9 @@
       },
       "sound_mode": {
         "name": "Tonmodus"
+      },
+      "receiver_sound_mode": {
+        "name": "Tonmodus Receiver"
       }
     }
   }
