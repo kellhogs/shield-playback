@@ -2,6 +2,8 @@
 
 DOMAIN = "shield_playback"
 DEFAULT_PORT = 5555
+CONF_RECEIVER = "receiver"
+SCREENSAVER_APP = "com.google.android.backdrop"
 
 POLL_AWAKE = 1.0  # Sekunden zwischen zwei Abfragen, solange die Shield wach ist
 POLL_ASLEEP = 5.0  # ... und im Standby
@@ -9,6 +11,8 @@ FOREGROUND_EVERY = 5  # Vordergrund-App nur bei jeder n-ten Abfrage lesen
 COMMAND_TIMEOUT = 10.0
 POSITION_TOLERANCE = 2.5  # Sekunden, erst ab dieser Abweichung neu melden
 UNAVAILABLE_AFTER = 20.0  # kurze Verbindungsabbrüche nicht als "unavailable" melden
+DISPLAY_EVERY = 10.0  # Bildmodus
+SYSTEM_EVERY = 300.0  # Temperatur, Speicher
 RETRY_MIN = 3.0
 RETRY_MAX = 60.0
 

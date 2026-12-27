@@ -11,7 +11,7 @@ from .monitor import ShieldMonitor
 
 type ShieldConfigEntry = ConfigEntry[ShieldMonitor]
 
-PLATFORMS = [Platform.MEDIA_PLAYER]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.MEDIA_PLAYER, Platform.SENSOR]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ShieldConfigEntry) -> bool:

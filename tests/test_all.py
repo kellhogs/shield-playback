@@ -334,3 +334,64 @@ async def test_controls(hass, server):
     calls = async_mock_service(hass, "media_player", "media_seek")
     await entity.async_media_seek(120)
     assert calls[0].data == {"entity_id": jellyfin, "seek_position": 120}
+
+
+def test_system_parser():
+    from custom_components.shield_playback import system as y
+
+    from tests.fake import DISPLAY, SYSTEM
+
+    assert y.parse_display(DISPLAY) == y.Display(3840, 2160, 23.976)
+    assert y.parse_display("Unsinn") == y.Display()
+    assert y.parse_system(SYSTEM) == y.System(4000000 * 1024, 48.5)
+    assert y.parse_system("##DF\n##THERMAL\n##ZONES\n45500\n-127000\n##END") == (
+        y.System(None, 45.5)
+    )
+    assert y.parse_system("") == y.System()
+
+
+async def test_sensors(hass, server):
+    from homeassistant.helpers import entity_registry as er
+
+    receiver = "media_player.denon"
+    hass.states.async_set(
+        receiver, "on", {"sound_mode_raw": "Dolby Atmos", "sound_mode": "MOVIE"}
+    )
+    server.output = out(sess(NETFLIX, 3))
+    e = MockConfigEntry(
+        domain=D,
+        title="Shield Playback",
+        data={"host": "127.0.0.1", "port": server.port},
+    )
+    e.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(e.entry_id)
+    flow = await hass.config_entries.options.async_init(e.entry_id)
+    flow = await hass.config_entries.options.async_configure(
+        flow["flow_id"], {"receiver": receiver}
+    )
+    assert flow["type"] == "create_entry"
+    await asyncio.sleep(0.3)
+    reg = er.async_get(hass)
+
+    def value(key, platform="sensor"):
+        entity_id = reg.async_get_entity_id(platform, D, f"{e.entry_id}_{key}")
+        return hass.states.get(entity_id).state
+
+    assert value("resolution") == "3840x2160"
+    assert value("refresh_rate") == "23.976"
+    assert value("temperature") == "48.5"
+    assert float(value("free_storage")) == pytest.approx(4.096)
+    assert value("last_boot").startswith("20")
+    assert value("sound_mode") == "Dolby Atmos"
+    assert value("screensaver", "binary_sensor") == "off"
+    hass.states.async_set(receiver, "off")
+    await asyncio.sleep(0.05)
+    assert value("sound_mode") == "unknown"
+    server.output = out(awake="Dreaming", fg="com.google.android.backdrop")
+    await asyncio.sleep(0.3)
+    assert value("screensaver", "binary_sensor") == "on"
+    from custom_components.shield_playback.diagnostics import (
+        async_get_config_entry_diagnostics as dg,
+    )
+
+    assert (await dg(hass, e))["raw"]["surfaceflinger"] == ["roh"]

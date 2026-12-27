@@ -7,19 +7,30 @@ import logging
 import time
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from .adb import ShieldAdb, ShieldAdbError, ShieldAuthError
 from .const import (
+    DISPLAY_EVERY,
     FOREGROUND_EVERY,
     POLL_ASLEEP,
     POLL_AWAKE,
     POSITION_TOLERANCE,
     RETRY_MAX,
     RETRY_MIN,
+    SCREENSAVER_APP,
+    SYSTEM_EVERY,
     UNAVAILABLE_AFTER,
 )
 from .session import Playback, PlaybackTracker, Session
+from .system import (
+    DISPLAY_COMMAND,
+    SYSTEM_COMMAND,
+    Display,
+    System,
+    parse_display,
+    parse_system,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -41,6 +52,12 @@ class ShieldMonitor:
         self._polls = 0
         self._wake = asyncio.Event()
         self.installed: set[str] | None = None
+        self.dreaming = False
+        self.display = Display()
+        self.system = System()
+        self.booted_at: datetime | None = None
+        self._display_due = 0.0
+        self._system_due = 0.0
 
     @property
     def playback(self) -> Playback:
@@ -65,6 +82,10 @@ class ShieldMonitor:
             [(s.package, s.state) for s in self.sessions],
             self.position_at,
             self.installed,
+            self.dreaming,
+            self.display,
+            self.system,
+            self.booted_at,
         )
 
     async def poll_once(self) -> None:
@@ -94,6 +115,11 @@ class ShieldMonitor:
         previous = self.playback
         self.tracker.update(reading)
         self._update_position(previous)
+        self.dreaming = reading.awake and (
+            reading.dreaming or self.foreground == SCREENSAVER_APP
+        )
+        self._update_boot_time(reading.uptime)
+        await self._read_extras(reading.awake)
         if self.installed is None and reading.awake:
             try:
                 self.installed = await self.adb.installed_packages()
@@ -101,6 +127,32 @@ class ShieldMonitor:
                 _LOGGER.debug("App-Liste nicht lesbar: %s", err)
         if self._snapshot() != before:
             self._notify()
+
+    async def _read_extras(self, awake: bool) -> None:
+        """Bildmodus und Systemwerte in größeren Abständen lesen."""
+        if not awake:
+            self.display = Display()
+            self._display_due = 0.0
+            return
+        now = time.monotonic()
+        try:
+            if now >= self._display_due:
+                self._display_due = now + DISPLAY_EVERY
+                self.display = parse_display(await self.adb.shell(DISPLAY_COMMAND))
+            if now >= self._system_due:
+                self._system_due = now + SYSTEM_EVERY
+                self.system = parse_system(await self.adb.shell(SYSTEM_COMMAND))
+        except ShieldAdbError as err:
+            _LOGGER.debug("Zusatzwerte nicht lesbar: %s", err)
+
+    def _update_boot_time(self, uptime: float | None) -> None:
+        if uptime is None:
+            return
+        booted = datetime.now(UTC) - timedelta(seconds=uptime)
+        if self.booted_at is None or abs(booted - self.booted_at) > timedelta(
+            minutes=1
+        ):
+            self.booted_at = booted.replace(microsecond=0)
 
     def refresh_soon(self) -> None:
         """Nach einem Befehl nicht auf die nächste Abfrage warten."""

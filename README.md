@@ -50,6 +50,15 @@ Ist die Jellyfin-Integration eingerichtet, kommen Titel, Serie, Staffel, Folge, 
 
 Die Lautstärke steuert die Integration nicht. Dafür ist der Verstärker oder Fernseher zuständig.
 
+## Weitere Sensoren
+
+- **Auflösung** und **Bildrate** des HDMI-Ausgangs
+- **Bildschirmschoner** (an/aus)
+- **Temperatur**, **freier Speicher** und **letzter Neustart**, alle 5 Minuten aktualisiert
+- **Tonmodus** vom AV-Receiver: dazu in den Einstellungen der Integration den Receiver auswählen
+
+Liest eine Shield-Version einen Wert nicht aus, bleibt der Sensor auf "unbekannt".
+
 ## Verhalten
 
 Alte pausierte Sitzungen anderer Apps werden ignoriert. Abgefragt wird jede Sekunde, im Standby alle 5 Sekunden.

@@ -7,6 +7,21 @@ SPOTIFY = "com.spotify.tv.android"
 PRIME = "com.amazon.amazonvideo.livingroom"
 
 
+DISPLAY = """    mActiveModeId=2
+  DisplayDeviceInfo{"HDMI": 3840 x 2160, modeId 2, defaultModeId 1, supportedModes [{id=1, width=3840, height=2160, fps=59.94006}, {id=2, width=3840, height=2160, fps=23.976025}]
+"""
+SYSTEM = """##DF
+Filesystem     1K-blocks    Used Available Use% Mounted on
+/dev/block/dm-4 11000000 7000000   4000000  64% /data
+##THERMAL
+\tTemperature{mValue=48.5, mType=0, mName=CPU, mStatus=0}
+\tTemperature{mValue=61.0, mType=1, mName=GPU, mStatus=0}
+##ZONES
+50000
+##END
+"""
+
+
 def sess(
     pkg,
     code,
@@ -61,6 +76,12 @@ class Server:
         s.t0 = time.monotonic()
 
     def answer(s, command):
+        if b"##DF" in command:
+            return SYSTEM
+        if b"dumpsys display" in command:
+            return DISPLAY
+        if b"dumpsys power" not in command and b"dumpsys" in command:
+            return "roh\n"
         if b"pm list" in command:
             return f"package:{NETFLIX}\npackage:{SPOTIFY}\npackage:android\n"
         if b"dumpsys" not in command:

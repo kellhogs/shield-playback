@@ -4,13 +4,56 @@
       "user": {
         "title": "NVIDIA Shield",
         "description": "Network debugging must be enabled on the Shield. If the TV asks whether to allow debugging, confirm it there within 45 seconds.",
-        "data": { "host": "IP address", "port": "ADB port" }
+        "data": {
+          "host": "IP address",
+          "port": "ADB port"
+        }
       }
     },
     "error": {
       "cannot_connect": "The Shield does not answer. Is it switched on and is network debugging enabled?",
       "not_authorized": "The connection was not allowed on the TV. Try again and confirm the prompt."
     },
-    "abort": { "already_configured": "This Shield is already set up." }
+    "abort": {
+      "already_configured": "This Shield is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "description": "The AV receiver provides the sound mode, for example Dolby Atmos.",
+        "data": {
+          "receiver": "AV receiver"
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "screensaver": {
+        "name": "Screensaver"
+      }
+    },
+    "sensor": {
+      "resolution": {
+        "name": "Resolution"
+      },
+      "refresh_rate": {
+        "name": "Refresh rate"
+      },
+      "temperature": {
+        "name": "Temperature"
+      },
+      "free_storage": {
+        "name": "Free storage"
+      },
+      "last_boot": {
+        "name": "Last boot"
+      },
+      "sound_mode": {
+        "name": "Sound mode"
+      }
+    }
   }
 }

@@ -67,6 +67,7 @@ class Reading:
     sessions: tuple[Session, ...] = ()
     foreground: str | None = None  # None: diesmal nicht abgefragt oder unbekannt
     uptime: float | None = None  # Sekunden seit dem Start der Shield
+    dreaming: bool = False
 
 
 @dataclass(frozen=True)
@@ -125,7 +126,11 @@ def parse_output(output: str | None) -> Reading | None:
     except (KeyError, IndexError, ValueError):
         uptime = None
     return Reading(
-        awake, tuple(parse_sessions(sections.get(MARK_MEDIA, []))), foreground, uptime
+        awake,
+        tuple(parse_sessions(sections.get(MARK_MEDIA, []))),
+        foreground,
+        uptime,
+        "=Dreaming" in power,
     )
 
 
