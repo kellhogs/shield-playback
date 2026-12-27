@@ -59,7 +59,7 @@ Die Lautstärke steuert die Integration nicht. Dafür ist der Verstärker oder F
 ## Weitere Sensoren
 
 - **Auflösung** und **Bildrate** des HDMI-Ausgangs
-- **HDR**: SDR, HDR10 oder HLG. Bei kopiergeschützten Videos (z. B. Prime Video) unterscheidet die Shield SDR und Dolby Vision hier nicht, dann steht der Sensor auf "unbekannt".
+- **HDR**: Format des laufenden Videos: SDR, HDR10, HLG oder Dolby Vision. HDR10+ wird als HDR10 angezeigt.
 - **Bildschirmschoner** (an/aus)
 - **Temperatur**, **freier Speicher** und **letzter Neustart**, alle 5 Minuten aktualisiert
 - **Tonmodus**: Format, das die Shield gerade ausgibt, z. B. Dolby TrueHD, Dolby Digital Plus oder PCM 5.1. Ob darin Atmos steckt, meldet die Shield nicht, das zeigt nur der Receiver.
@@ -81,7 +81,7 @@ Alte pausierte Sitzungen anderer Apps werden ignoriert. Abgefragt wird jede Seku
 
 ## Fehlersuche
 
-Gerät öffnen > drei Punkte > **Diagnose herunterladen**. Darin stehen Antworten der Shield und Auszüge aus ihrem Systemprotokoll. Sie können Titel der laufenden Medien und andere Gerätedaten enthalten, prüfe sie also vor dem Teilen.
+Gerät öffnen > drei Punkte > **Diagnose herunterladen**. Darin stehen Antworten der Shield. Sie können Titel der laufenden Medien enthalten, prüfe sie also vor dem Teilen.
 
 ADB gibt weitreichenden Zugriff auf die Shield. Schalte das Netzwerk-Debugging nur in einem Netz ein, dem du vertraust.
 
