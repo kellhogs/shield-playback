@@ -8,7 +8,8 @@ from dataclasses import dataclass
 DISPLAY_COMMAND = (
     "dumpsys display | grep -E"
     " 'mActiveModeId|mActiveSfDisplayMode|DisplayModeRecord|supportedModes|modeId';"
-    " dumpsys SurfaceFlinger | grep -m1 'Current color mode'"
+    " dumpsys SurfaceFlinger"
+    " | grep -E 'Current color mode|hasProtectedContent=.*dataspace=0x2 '"
 )
 AUDIO_COMMAND = (
     "dumpsys media.audio_flinger"
@@ -40,11 +41,36 @@ RAW_COMMANDS = {
     ),
     "properties": "getprop | grep -iE 'hdmi|hdr|dolby|build.version' | head -40",
     "storage": "df -k /data",
+    # Auf der Suche nach einem Merkmal für Dolby Vision
+    "composer": (
+        "dumpsys SurfaceFlinger | sed -n '/h\\/w composer state/,$p'"
+        " | grep -vE '^ +\\[ *[0-9]+\\] - ' | head -150"
+    ),
+    "codec_log": (
+        "logcat -d -t 8000 | grep -iE"
+        " 'dovi|dolby.?vision|dvhe|dvh1|OMX\\.Nvidia|c2\\.nv|hdr|infoframe' | tail -80"
+    ),
+    "codec_metrics": (
+        "dumpsys media.metrics | grep -iE 'codec' | grep -i video | tail -15"
+    ),
+    "codec_resources": "dumpsys media.resource_manager | head -60",
+    "codec_player": (
+        "dumpsys media.player | grep -iE 'mime|video|codec|dovi' | head -60"
+    ),
+    "video_properties": "getprop | grep -iE 'dv|dovi|vision|video|display' | head -60",
+    "services": "service list | grep -iE 'nv|hdr|display|dolby|hdmi' | head -30",
+    "kernel": (
+        "timeout 6 find /sys/class /sys/devices/platform -maxdepth 6"
+        " '(' -iname '*hdr*' -o -iname '*dovi*' -o -iname '*dolby*'"
+        " -o -iname '*hdmi*' ')' 2>/dev/null | head -20"
+    ),
 }
 
 _RE_ACTIVE_MODE = re.compile(r"mActiveModeId=(\d+)")
 _RE_MODE_ID = re.compile(r"\bmodeId[ =](\d+)")
 _RE_MODE = re.compile(r"\bid=(\d+), width=(\d+), height=(\d+), fps=([\d.]+)")
+# So kennzeichnet die Shield geschütztes Video, bei SDR genauso wie bei Dolby Vision
+_RE_UNCLEAR_LAYER = re.compile(r"hasProtectedContent=.*dataspace=0x2 ")
 _RE_COLOR_MODE = re.compile(r"Current color mode: (?:ColorMode::)?(\w+)")
 # Bei durchgereichtem Ton meldet "HAL format" nur PCM als Hülle, z. B. bei
 # TrueHD. Das echte Format steht dann in "Processing format".
@@ -108,7 +134,7 @@ def _parse_hdr(output: str) -> str | None:
         return "HLG"
     if "PQ" in mode:
         return "HDR10"
-    return "SDR"
+    return None if _RE_UNCLEAR_LAYER.search(output) else "SDR"
 
 
 def parse_audio(output: str) -> str | None:

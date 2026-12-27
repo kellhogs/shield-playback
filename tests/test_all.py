@@ -369,6 +369,11 @@ Nvidia Audio HAL HW Device:
         ("ColorMode::BT2100_HLG (12)", "HLG"),
     ):
         assert y.parse_display(f"    Current color mode: {mode}").hdr == hdr
+    # Prime Video sieht bei SDR und Dolby Vision gleich aus
+    protected = "isOpaque=true hasProtectedContent=true x=false dataspace=0x2 (2) hdr"
+    prime = f"{protected}\nCurrent color mode: ColorMode::SRGB (7)"
+    assert y.parse_display(prime).hdr is None
+    assert y.parse_display(prime.replace("SRGB", "BT2100_PQ")).hdr == "HDR10"
 
 
 async def test_sensors(hass, server):
