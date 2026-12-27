@@ -24,6 +24,7 @@ async def async_get_config_entry_diagnostics(
         "foreground": monitor.foreground,
         "dreaming": monitor.dreaming,
         "display": asdict(monitor.display),
+        "sound_mode": monitor.sound_mode,
         "system": asdict(monitor.system),
         "sessions": [asdict(s) for s in monitor.sessions],
         "last_output": (monitor.adb.last_output or "").splitlines(),

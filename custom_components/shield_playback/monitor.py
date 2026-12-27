@@ -11,8 +11,8 @@ from datetime import UTC, datetime, timedelta
 
 from .adb import ShieldAdb, ShieldAdbError, ShieldAuthError
 from .const import (
-    DISPLAY_EVERY,
     FOREGROUND_EVERY,
+    OUTPUT_EVERY,
     POLL_ASLEEP,
     POLL_AWAKE,
     POSITION_TOLERANCE,
@@ -24,10 +24,12 @@ from .const import (
 )
 from .session import Playback, PlaybackTracker, Session
 from .system import (
+    AUDIO_COMMAND,
     DISPLAY_COMMAND,
     SYSTEM_COMMAND,
     Display,
     System,
+    parse_audio,
     parse_display,
     parse_system,
 )
@@ -55,8 +57,9 @@ class ShieldMonitor:
         self.dreaming = False
         self.display = Display()
         self.system = System()
+        self.sound_mode: str | None = None
         self.booted_at: datetime | None = None
-        self._display_due = 0.0
+        self._output_due = 0.0
         self._system_due = 0.0
 
     @property
@@ -85,6 +88,7 @@ class ShieldMonitor:
             self.dreaming,
             self.display,
             self.system,
+            self.sound_mode,
             self.booted_at,
         )
 
@@ -129,16 +133,18 @@ class ShieldMonitor:
             self._notify()
 
     async def _read_extras(self, awake: bool) -> None:
-        """Bildmodus und Systemwerte in größeren Abständen lesen."""
+        """Bild, Ton und Systemwerte in größeren Abständen lesen."""
         if not awake:
             self.display = Display()
-            self._display_due = 0.0
+            self.sound_mode = None
+            self._output_due = 0.0
             return
         now = time.monotonic()
         try:
-            if now >= self._display_due:
-                self._display_due = now + DISPLAY_EVERY
+            if now >= self._output_due:
+                self._output_due = now + OUTPUT_EVERY
                 self.display = parse_display(await self.adb.shell(DISPLAY_COMMAND))
+                self.sound_mode = parse_audio(await self.adb.shell(AUDIO_COMMAND))
             if now >= self._system_due:
                 self._system_due = now + SYSTEM_EVERY
                 self.system = parse_system(await self.adb.shell(SYSTEM_COMMAND))

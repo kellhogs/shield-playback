@@ -55,7 +55,7 @@ Die Lautstärke steuert die Integration nicht. Dafür ist der Verstärker oder F
 - **Auflösung** und **Bildrate** des HDMI-Ausgangs
 - **Bildschirmschoner** (an/aus)
 - **Temperatur**, **freier Speicher** und **letzter Neustart**, alle 5 Minuten aktualisiert
-- **Tonmodus** vom AV-Receiver: dazu in den Einstellungen der Integration den Receiver auswählen
+- **Tonmodus**: Format, das die Shield gerade ausgibt, z. B. Dolby Digital Plus oder PCM 5.1
 
 Liest eine Shield-Version einen Wert nicht aus, bleibt der Sensor auf "unbekannt".
 

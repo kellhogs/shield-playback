@@ -18,15 +18,10 @@ from homeassistant.const import (
     UnitOfInformation,
     UnitOfTemperature,
 )
-from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.event import (
-    EventStateChangedData,
-    async_track_state_change_event,
-)
 
 from . import ShieldConfigEntry
-from .const import CONF_RECEIVER
 from .entity import ShieldEntity
 from .monitor import ShieldMonitor
 
@@ -57,6 +52,12 @@ SENSORS = (
         native_unit_of_measurement=UnitOfFrequency.HERTZ,
         suggested_display_precision=2,
         value=lambda monitor: monitor.display.refresh_rate,
+    ),
+    ShieldSensorDescription(
+        key="sound_mode",
+        translation_key="sound_mode",
+        icon="mdi:surround-sound",
+        value=lambda monitor: monitor.sound_mode,
     ),
     ShieldSensorDescription(
         key="temperature",
@@ -95,10 +96,7 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Sensoren anlegen."""
-    entities: list[SensorEntity] = [ShieldSensor(entry, item) for item in SENSORS]
-    if receiver := entry.options.get(CONF_RECEIVER):
-        entities.append(SoundModeSensor(entry, receiver))
-    async_add_entities(entities)
+    async_add_entities(ShieldSensor(entry, item) for item in SENSORS)
 
 
 class ShieldSensor(ShieldEntity, SensorEntity):
@@ -116,41 +114,3 @@ class ShieldSensor(ShieldEntity, SensorEntity):
     def native_value(self) -> str | float | datetime | None:
         """Aktueller Wert."""
         return self.entity_description.value(self._monitor)
-
-
-class SoundModeSensor(ShieldEntity, SensorEntity):
-    """Tonmodus des AV-Receivers. Er weiß am besten, was wirklich ankommt."""
-
-    _attr_translation_key = "sound_mode"
-    _attr_icon = "mdi:surround-sound"
-
-    def __init__(self, entry: ShieldConfigEntry, receiver: str) -> None:
-        super().__init__(entry, "sound_mode")
-        self._receiver = receiver
-
-    async def async_added_to_hass(self) -> None:
-        """Auf den Receiver hören."""
-        await super().async_added_to_hass()
-
-        @callback
-        def changed(event: Event[EventStateChangedData]) -> None:
-            self.async_write_ha_state()
-
-        self.async_on_remove(
-            async_track_state_change_event(self.hass, [self._receiver], changed)
-        )
-
-    @property
-    def available(self) -> bool:
-        """Hängt am Receiver, nicht an der Shield."""
-        state = self.hass.states.get(self._receiver)
-        return state is not None and state.state != "unavailable"
-
-    @property
-    def native_value(self) -> str | None:
-        """Genauer Tonmodus, sonst der allgemeine."""
-        state = self.hass.states.get(self._receiver)
-        if state is None or state.state in ("off", "standby"):
-            return None
-        raw = state.attributes.get("sound_mode_raw")
-        return raw or state.attributes.get("sound_mode")

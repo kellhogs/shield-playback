@@ -339,7 +339,7 @@ async def test_controls(hass, server):
 def test_system_parser():
     from custom_components.shield_playback import system as y
 
-    from tests.fake import DISPLAY, SYSTEM
+    from tests.fake import AUDIO, DISPLAY, SYSTEM
 
     assert y.parse_display(DISPLAY) == y.Display(3840, 2160, 23.976)
     assert y.parse_display("Unsinn") == y.Display()
@@ -348,15 +348,15 @@ def test_system_parser():
         y.System(None, 45.5)
     )
     assert y.parse_system("") == y.System()
+    assert y.parse_audio(AUDIO) == "Dolby Digital Plus"
+    assert y.parse_audio(AUDIO.replace("E_AC3", "PCM_16_BIT")) == "PCM 5.1"
+    assert y.parse_audio(AUDIO.replace("Standby: no", "Standby: yes")) is None
+    assert y.parse_audio("") is None
 
 
 async def test_sensors(hass, server):
     from homeassistant.helpers import entity_registry as er
 
-    receiver = "media_player.denon"
-    hass.states.async_set(
-        receiver, "on", {"sound_mode_raw": "Dolby Atmos", "sound_mode": "MOVIE"}
-    )
     server.output = out(sess(NETFLIX, 3))
     e = MockConfigEntry(
         domain=D,
@@ -365,11 +365,6 @@ async def test_sensors(hass, server):
     )
     e.add_to_hass(hass)
     assert await hass.config_entries.async_setup(e.entry_id)
-    flow = await hass.config_entries.options.async_init(e.entry_id)
-    flow = await hass.config_entries.options.async_configure(
-        flow["flow_id"], {"receiver": receiver}
-    )
-    assert flow["type"] == "create_entry"
     await asyncio.sleep(0.3)
     reg = er.async_get(hass)
 
@@ -382,11 +377,8 @@ async def test_sensors(hass, server):
     assert value("temperature") == "48.5"
     assert float(value("free_storage")) == pytest.approx(4.096)
     assert value("last_boot").startswith("20")
-    assert value("sound_mode") == "Dolby Atmos"
+    assert value("sound_mode") == "Dolby Digital Plus"
     assert value("screensaver", "binary_sensor") == "off"
-    hass.states.async_set(receiver, "off")
-    await asyncio.sleep(0.05)
-    assert value("sound_mode") == "unknown"
     server.output = out(awake="Dreaming", fg="com.google.android.backdrop")
     await asyncio.sleep(0.3)
     assert value("screensaver", "binary_sensor") == "on"

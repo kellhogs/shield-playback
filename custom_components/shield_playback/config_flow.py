@@ -5,30 +5,17 @@ from __future__ import annotations
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import (
-    ConfigEntry,
-    ConfigFlow,
-    ConfigFlowResult,
-    OptionsFlowWithReload,
-)
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_PORT
-from homeassistant.core import callback
-from homeassistant.helpers.selector import EntitySelector, EntitySelectorConfig
 
 from .adb import ShieldAdb, ShieldAdbError, ShieldAuthError, load_signer
-from .const import CONF_RECEIVER, DEFAULT_PORT, DOMAIN
+from .const import DEFAULT_PORT, DOMAIN
 
 
 class ShieldPlaybackConfigFlow(ConfigFlow, domain=DOMAIN):
     """Fragt Adresse und Port ab und prüft die Verbindung."""
 
     VERSION = 1
-
-    @staticmethod
-    @callback
-    def async_get_options_flow(config_entry: ConfigEntry) -> ShieldPlaybackOptionsFlow:
-        """Einstellungen nach der Einrichtung."""
-        return ShieldPlaybackOptionsFlow()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -77,27 +64,3 @@ class ShieldPlaybackConfigFlow(ConfigFlow, domain=DOMAIN):
             if host := entry.data.get(CONF_HOST):
                 return host
         return None
-
-
-class ShieldPlaybackOptionsFlow(OptionsFlowWithReload):
-    """AV-Receiver für den Tonmodus auswählen."""
-
-    async def async_step_init(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Einziger Schritt."""
-        if user_input is not None:
-            return self.async_create_entry(data=user_input)
-        schema = vol.Schema(
-            {
-                vol.Optional(CONF_RECEIVER): EntitySelector(
-                    EntitySelectorConfig(domain="media_player")
-                )
-            }
-        )
-        return self.async_show_form(
-            step_id="init",
-            data_schema=self.add_suggested_values_to_schema(
-                schema, self.config_entry.options
-            ),
-        )

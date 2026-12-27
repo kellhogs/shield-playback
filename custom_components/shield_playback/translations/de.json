@@ -18,17 +18,6 @@
       "already_configured": "Diese Shield ist schon eingerichtet."
     }
   },
-  "options": {
-    "step": {
-      "init": {
-        "title": "Optionen",
-        "description": "Der AV-Receiver liefert den Tonmodus, zum Beispiel Dolby Atmos.",
-        "data": {
-          "receiver": "AV-Receiver"
-        }
-      }
-    }
-  },
   "entity": {
     "binary_sensor": {
       "screensaver": {

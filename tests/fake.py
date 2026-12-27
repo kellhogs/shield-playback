@@ -10,6 +10,19 @@ PRIME = "com.amazon.amazonvideo.livingroom"
 DISPLAY = """    mActiveModeId=2
   DisplayDeviceInfo{"HDMI": 3840 x 2160, modeId 2, defaultModeId 1, supportedModes [{id=1, width=3840, height=2160, fps=59.94006}, {id=2, width=3840, height=2160, fps=23.976025}]
 """
+AUDIO = """Output thread 0x7a1, name AudioOut_D, tid 1, type 0 (MIXER):
+  Standby: no
+  Sample rate: 48000 Hz
+  HAL format: 0x1 (AUDIO_FORMAT_PCM_16_BIT)
+  HAL channel count: 2
+  Channel count: 2
+Output thread 0x7a2, name AudioOut_1D, tid 2, type 1 (DIRECT):
+  Standby: no
+  Sample rate: 48000 Hz
+  HAL format: 0xa000000 (AUDIO_FORMAT_E_AC3)
+  HAL channel count: 6
+  Channel count: 6
+"""
 SYSTEM = """##DF
 Filesystem     1K-blocks    Used Available Use% Mounted on
 /dev/block/dm-4 11000000 7000000   4000000  64% /data
@@ -80,6 +93,8 @@ class Server:
             return SYSTEM
         if b"dumpsys display" in command:
             return DISPLAY
+        if b"'Output thread" in command:
+            return AUDIO
         if b"dumpsys power" not in command and b"dumpsys" in command:
             return "roh\n"
         if b"pm list" in command:
