@@ -10,5 +10,5 @@
   "issue_tracker": "https://github.com/kellhogs/shield-playback/issues",
   "loggers": ["custom_components.shield_playback"],
   "requirements": ["adb-shell[async]>=0.4.4"],
-  "version": "1.1.0"
+  "version": "1.2.0"
 }

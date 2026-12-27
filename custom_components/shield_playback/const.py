@@ -12,6 +12,7 @@ UNAVAILABLE_AFTER = 20.0  # kurze Verbindungsabbrüche nicht als "unavailable" m
 RETRY_MIN = 3.0
 RETRY_MAX = 60.0
 
+CAST_RECEIVER = "com.google.android.apps.mediashell"
 APP_NAMES = {
     "com.netflix.ninja": "Netflix",
     "com.amazon.amazonvideo.livingroom": "Prime Video",
@@ -22,9 +23,18 @@ APP_NAMES = {
     "com.spotify.tv.android": "Spotify",
     "com.google.android.youtube.tv": "YouTube",
     "com.google.android.youtube.tvmusic": "YouTube Music",
-    "com.google.android.apps.mediashell": "Google Cast",
+    CAST_RECEIVER: "Google Cast",
 }
 JELLYFIN_APPS = {"org.moonfin.androidtv", "org.jellyfin.androidtv"}
 MUSIC_APPS = {"com.spotify.tv.android", "com.google.android.youtube.tvmusic"}
 # Manche Apps melden statt eines Titels nur ihren eigenen Namen.
 PLACEHOLDER_TITLES = {"com.amazon.amazonvideo.livingroom": "PrimeVideo"}
+
+# android.view.KeyEvent
+KEY_STOP = 86
+KEY_NEXT = 87
+KEY_PREVIOUS = 88
+KEY_PLAY = 126
+KEY_PAUSE = 127
+KEY_SLEEP = 223
+KEY_WAKEUP = 224

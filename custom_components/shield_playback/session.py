@@ -26,6 +26,11 @@ _STATE_BY_CODE = {
 }
 _RANK = {PLAYING: 0, BUFFERING: 1, PAUSED: 2, IDLE: 3}
 
+# android.media.session.PlaybackState.ACTION_*
+ACTION_STOP = 1
+ACTION_PREVIOUS = 16
+ACTION_NEXT = 32
+
 MARK_POWER = "##POWER"
 MARK_UPTIME = "##UPTIME"
 MARK_FOREGROUND = "##FOREGROUND"
@@ -36,6 +41,7 @@ _RE_STATE_OLD = re.compile(r"^state=PlaybackState\s*\{\s*state=(?:[A-Z_]+\()?(\d
 _RE_POSITION = re.compile(r"[{ ]position=(-?\d+)")
 _RE_UPDATED = re.compile(r"[{ ]updated=(\d+)")
 _RE_SPEED = re.compile(r"[{ ]speed=(-?\d+(?:\.\d+)?)")
+_RE_ACTIONS = re.compile(r"[{ ]actions=(\d+)")
 _RE_COMPONENT = re.compile(r"\bu\d+ ([A-Za-z0-9_.]+)/")
 
 
@@ -50,6 +56,7 @@ class Session:
     position: float | None = None  # Sekunden, wie von der App gemeldet
     updated: float | None = None  # Laufzeit der Shield bei dieser Meldung
     speed: float = 1.0
+    actions: int = 0  # was die App erlaubt, siehe PlaybackState.ACTION_*
 
 
 @dataclass(frozen=True)
@@ -70,6 +77,7 @@ class Playback:
     package: str | None = None
     title: str | None = None
     subtitle: str | None = None
+    actions: int = 0
 
 
 def build_command(with_foreground: bool) -> str:
@@ -137,6 +145,7 @@ def parse_sessions(lines: list[str]) -> list[Session]:
                     block.get("position"),
                     block.get("updated"),
                     block.get("speed", 1.0),
+                    block.get("actions", 0),
                 )
             )
 
@@ -158,6 +167,8 @@ def parse_sessions(lines: list[str]) -> list[Session]:
                 block["updated"] = int(match.group(1)) / 1000
             if match := _RE_SPEED.search(line):
                 block["speed"] = float(match.group(1))
+            if match := _RE_ACTIONS.search(line):
+                block["actions"] = int(match.group(1))
         elif line.startswith("metadata:") and "description=" in line:
             block["title"], block["subtitle"] = split_description(
                 line.split("description=", 1)[1]
@@ -265,7 +276,11 @@ class PlaybackTracker:
             self.playback = Playback(IDLE)
         else:
             self.playback = Playback(
-                state, session.package, session.title, session.subtitle
+                state,
+                session.package,
+                session.title,
+                session.subtitle,
+                session.actions,
             )
             self.position = current_position(session, self._uptime)
         return self.playback

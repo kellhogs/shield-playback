@@ -267,3 +267,70 @@ async def test_metadata(hass, server):
     await asyncio.sleep(0.1)
     a = hass.states.get(me).attributes
     assert "media_title" not in a and "entity_picture" not in a
+
+
+async def test_controls(hass, server):
+    from homeassistant.components.media_player import MediaPlayerEntityFeature as Feat
+    from homeassistant.exceptions import HomeAssistantError
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    me = "media_player.shield_playback"
+    server.output = out(sess(NETFLIX, 3))
+    e = MockConfigEntry(
+        domain=D,
+        title="Shield Playback",
+        data={"host": "127.0.0.1", "port": server.port},
+    )
+    e.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(e.entry_id)
+    s = await wait(hass, lambda s: s.attributes.get("source_list"))
+    assert s.attributes["source_list"] == ["Netflix", "Spotify"]
+    assert s.attributes["source"] == "Netflix"
+    f = Feat(s.attributes["supported_features"])
+    assert Feat.PAUSE in f and Feat.NEXT_TRACK in f and Feat.TURN_OFF in f
+    assert Feat.STOP not in f and Feat.SEEK not in f
+
+    async def call(name, **data):
+        await hass.services.async_call(
+            "media_player", name, {"entity_id": me, **data}, blocking=True
+        )
+
+    for name, code in {
+        "media_pause": 127,
+        "media_play": 126,
+        "media_next_track": 87,
+        "media_previous_track": 88,
+        "turn_on": 224,
+        "turn_off": 223,
+    }.items():
+        server.sent.clear()
+        await call(name)
+        assert server.sent == [f"input keyevent {code}"]
+    server.sent.clear()
+    await call("select_source", source="Spotify")
+    assert len(server.sent) == 1 and f"monkey -p {SPOTIFY} " in server.sent[0]
+    with pytest.raises(HomeAssistantError):
+        await call("select_source", source="x; reboot")
+
+    server.output = out(awake="Asleep")
+    s = await wait(hass, lambda s: s.state == "off")
+    assert Feat(s.attributes["supported_features"]) == Feat.TURN_ON
+
+    # Springen läuft über Jellyfin
+    jellyfin = (
+        er.async_get(hass)
+        .async_get_or_create(
+            "media_player", "jellyfin", "1", suggested_object_id="virtuell_shield"
+        )
+        .entity_id
+    )
+    hass.states.async_set(jellyfin, "playing", {"supported_features": int(Feat.SEEK)})
+    server.output = out(sess("org.moonfin.androidtv", 3))
+    await wait(
+        hass, lambda s: Feat.SEEK in Feat(s.attributes.get("supported_features", 0))
+    )
+    entity = hass.data["entity_components"]["media_player"].get_entity(me)
+    calls = async_mock_service(hass, "media_player", "media_seek")
+    await entity.async_media_seek(120)
+    assert calls[0].data == {"entity_id": jellyfin, "seek_position": 120}

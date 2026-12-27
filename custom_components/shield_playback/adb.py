@@ -47,6 +47,7 @@ class ShieldAdb:
         self._port = port
         self._signer = signer
         self._device: AdbDeviceTcpAsync | None = None
+        self._lock = asyncio.Lock()
         self.last_output: str | None = None
 
     async def connect(self, auth_timeout: float = 5.0) -> None:
@@ -75,25 +76,51 @@ class ShieldAdb:
         self._device = device
 
     async def read(self, with_foreground: bool) -> Reading:
-        """Eine Abfrage. Verbindet bei Bedarf neu."""
-        if self._device is None:
-            await self.connect()
-        assert self._device is not None
-        try:
-            async with asyncio.timeout(COMMAND_TIMEOUT):
-                output = await self._device.shell(build_command(with_foreground))
-        except asyncio.CancelledError:
-            await self.close()
-            raise
-        except Exception as err:
-            await self.close()
-            raise ShieldAdbError(f"{type(err).__name__}: {err}") from err
-        self.last_output = output if isinstance(output, str) else None
+        """Den Wiedergabestatus abfragen."""
+        self.last_output = await self.shell(build_command(with_foreground))
         reading = parse_output(self.last_output)
         if reading is None:
             await self.close()
             raise ShieldAdbError("Unvollständige Antwort")
         return reading
+
+    async def shell(self, command: str) -> str:
+        """Einen Befehl ausführen. Verbindet bei Bedarf neu."""
+        async with self._lock:
+            if self._device is None:
+                await self.connect()
+            assert self._device is not None
+            try:
+                async with asyncio.timeout(COMMAND_TIMEOUT):
+                    output = await self._device.shell(command)
+            except asyncio.CancelledError:
+                await self.close()
+                raise
+            except Exception as err:
+                await self.close()
+                raise ShieldAdbError(f"{type(err).__name__}: {err}") from err
+            return output if isinstance(output, str) else ""
+
+    async def key(self, code: int) -> None:
+        """Eine Taste der Fernbedienung drücken."""
+        await self.shell(f"input keyevent {code}")
+
+    async def start_app(self, package: str) -> None:
+        """Eine App in den Vordergrund holen. Nur bekannte Paketnamen übergeben."""
+        start = f"monkey -p {package} -c android.intent.category"
+        await self.shell(
+            f"{start}.LEANBACK_LAUNCHER 1 >/dev/null 2>&1"
+            f" || {start}.LAUNCHER 1 >/dev/null 2>&1"
+        )
+
+    async def installed_packages(self) -> set[str]:
+        """Paketnamen aller installierten Apps."""
+        output = await self.shell("pm list packages")
+        return {
+            line.strip().removeprefix("package:")
+            for line in output.splitlines()
+            if line.startswith("package:")
+        }
 
     async def close(self) -> None:
         """Verbindung schließen."""

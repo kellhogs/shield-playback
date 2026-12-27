@@ -6,6 +6,7 @@ import asyncio
 import logging
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from .adb import ShieldAdb, ShieldAdbError, ShieldAuthError
@@ -38,6 +39,8 @@ class ShieldMonitor:
         self._last_success: float | None = None
         self._listeners: list[Callable[[], None]] = []
         self._polls = 0
+        self._wake = asyncio.Event()
+        self.installed: set[str] | None = None
 
     @property
     def playback(self) -> Playback:
@@ -61,6 +64,7 @@ class ShieldMonitor:
             self.foreground,
             [(s.package, s.state) for s in self.sessions],
             self.position_at,
+            self.installed,
         )
 
     async def poll_once(self) -> None:
@@ -90,8 +94,18 @@ class ShieldMonitor:
         previous = self.playback
         self.tracker.update(reading)
         self._update_position(previous)
+        if self.installed is None and reading.awake:
+            try:
+                self.installed = await self.adb.installed_packages()
+            except ShieldAdbError as err:
+                _LOGGER.debug("App-Liste nicht lesbar: %s", err)
         if self._snapshot() != before:
             self._notify()
+
+    def refresh_soon(self) -> None:
+        """Nach einem Befehl nicht auf die nächste Abfrage warten."""
+        self._polls = 0
+        self._wake.set()
 
     def _update_position(self, previous: Playback) -> None:
         """Position nur neu melden, wenn sie nicht einfach weitergelaufen ist."""
@@ -100,7 +114,8 @@ class ShieldMonitor:
         if position is None:
             self.position = self.position_at = None
             return
-        if self.position is not None and self.playback == previous:
+        same = replace(self.playback, actions=0) == replace(previous, actions=0)
+        if self.position is not None and same:
             expected = self.position
             if self.playback.state == "playing":
                 expected += now - self._position_clock
@@ -133,6 +148,11 @@ class ShieldMonitor:
                 else:
                     retry = RETRY_MIN
                     delay = POLL_ASLEEP if self.playback.state == "off" else POLL_AWAKE
-                await asyncio.sleep(delay)
+                try:
+                    async with asyncio.timeout(delay):
+                        await self._wake.wait()
+                except TimeoutError:
+                    pass
+                self._wake.clear()
         finally:
             await self.adb.close()

@@ -41,11 +41,21 @@ Attribute:
 
 Ist die Jellyfin-Integration eingerichtet, kommen Titel, Serie, Staffel, Folge, Länge und Cover von dort. Der Name der Jellyfin-Entität muss "Shield" enthalten. Ob gespielt oder pausiert wird, meldet weiterhin die Shield selbst.
 
+## Steuerung
+
+- **Wiedergabe:** Abspielen, Pause, Stopp, vor und zurück, je nachdem, was die laufende App erlaubt
+- **Springen:** nur bei Moonfin und Jellyfin, über die Jellyfin-Integration
+- **Ein und aus:** Shield aufwecken oder in den Standby schicken
+- **Quelle:** bekannte installierte Apps starten, z. B. Netflix
+
+Die Lautstärke steuert die Integration nicht. Dafür ist der Verstärker oder Fernseher zuständig.
+
+## Verhalten
+
 Alte pausierte Sitzungen anderer Apps werden ignoriert. Abgefragt wird jede Sekunde, im Standby alle 5 Sekunden.
 
 ## Grenzen
 
-- Die Integration zeigt nur an und steuert nichts.
 - Netflix gibt weder Titel noch Folge heraus.
 - Die Gesamtlänge gibt es nur über Jellyfin. Ohne sie zeigt Home Assistant keinen Fortschrittsbalken.
 - Ausprobiert mit Netflix auf einer NVIDIA Shield. Andere Apps sollten funktionieren, sind aber noch nicht geprüft.

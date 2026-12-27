@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Awaitable
 from datetime import datetime
 from typing import Any
 
@@ -16,6 +17,7 @@ from homeassistant.components.media_player import (
     MediaType,
 )
 from homeassistant.core import Event, HomeAssistant, State, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -26,7 +28,23 @@ from homeassistant.helpers.event import (
 )
 
 from . import ShieldConfigEntry
-from .const import APP_NAMES, DOMAIN, JELLYFIN_APPS, MUSIC_APPS, PLACEHOLDER_TITLES
+from .adb import ShieldAdbError
+from .const import (
+    APP_NAMES,
+    CAST_RECEIVER,
+    DOMAIN,
+    JELLYFIN_APPS,
+    KEY_NEXT,
+    KEY_PAUSE,
+    KEY_PLAY,
+    KEY_PREVIOUS,
+    KEY_SLEEP,
+    KEY_STOP,
+    KEY_WAKEUP,
+    MUSIC_APPS,
+    PLACEHOLDER_TITLES,
+)
+from .session import ACTION_NEXT, ACTION_PREVIOUS, ACTION_STOP
 
 
 async def async_setup_entry(
@@ -39,13 +57,12 @@ async def async_setup_entry(
 
 
 class ShieldPlaybackPlayer(MediaPlayerEntity):
-    """Zeigt an, was auf der Shield läuft. Steuert nichts."""
+    """Zeigt an, was auf der Shield läuft, und steuert sie."""
 
     _attr_has_entity_name = True
     _attr_name = None
     _attr_should_poll = False
     _attr_device_class = MediaPlayerDeviceClass.TV
-    _attr_supported_features = MediaPlayerEntityFeature(0)
     _attr_media_image_remotely_accessible = True  # Pfad unverändert übernehmen
     _unrecorded_attributes = frozenset({"sessions"})
 
@@ -126,6 +143,20 @@ class ShieldPlaybackPlayer(MediaPlayerEntity):
         self._attr_media_duration = extra.get("media_duration")
         self._attr_media_image_url = extra.get("entity_picture")
 
+        self._jellyfin_id = jellyfin.entity_id if jellyfin else None
+        self._sources = {
+            name: app
+            for app, name in APP_NAMES.items()
+            if app in (monitor.installed or ()) and app != CAST_RECEIVER
+        }
+        self._attr_source_list = sorted(self._sources)
+        self._attr_source = (
+            APP_NAMES.get(monitor.foreground) if monitor.foreground else None
+        )
+        self._attr_supported_features = self._features(
+            int(extra.get("supported_features", 0))
+        )
+
         position: float | None = monitor.position
         updated: datetime | None = monitor.position_at
         if position is None:
@@ -139,3 +170,80 @@ class ShieldPlaybackPlayer(MediaPlayerEntity):
             "subtitle": None if music else playback.subtitle,
             "sessions": [f"{s.package}: {s.state}" for s in monitor.sessions],
         }
+
+    def _features(self, jellyfin_features: int) -> MediaPlayerEntityFeature:
+        """Nur anbieten, was gerade möglich ist."""
+        feature = MediaPlayerEntityFeature
+        playback = self._monitor.playback
+        if playback.state == MediaPlayerState.OFF:
+            return feature.TURN_ON
+        features = feature.TURN_ON | feature.TURN_OFF
+        if self._sources:
+            features |= feature.SELECT_SOURCE
+        if playback.package:
+            features |= feature.PLAY | feature.PAUSE
+            for action, item in (
+                (ACTION_STOP, feature.STOP),
+                (ACTION_NEXT, feature.NEXT_TRACK),
+                (ACTION_PREVIOUS, feature.PREVIOUS_TRACK),
+            ):
+                if playback.actions & action:
+                    features |= item
+        # ADB kann nicht an eine Stelle springen, der Jellyfin-Server schon
+        if jellyfin_features & feature.SEEK:
+            features |= feature.SEEK
+        return features
+
+    async def _command(self, command: Awaitable[None]) -> None:
+        try:
+            await command
+        except ShieldAdbError as err:
+            raise HomeAssistantError(f"Shield nicht erreichbar: {err}") from err
+        self._monitor.refresh_soon()
+
+    async def async_turn_on(self) -> None:
+        """Aus dem Standby aufwecken."""
+        await self._command(self._monitor.adb.key(KEY_WAKEUP))
+
+    async def async_turn_off(self) -> None:
+        """In den Standby schicken."""
+        await self._command(self._monitor.adb.key(KEY_SLEEP))
+
+    async def async_media_play(self) -> None:
+        """Weiterspielen."""
+        await self._command(self._monitor.adb.key(KEY_PLAY))
+
+    async def async_media_pause(self) -> None:
+        """Pausieren."""
+        await self._command(self._monitor.adb.key(KEY_PAUSE))
+
+    async def async_media_stop(self) -> None:
+        """Beenden."""
+        await self._command(self._monitor.adb.key(KEY_STOP))
+
+    async def async_media_next_track(self) -> None:
+        """Nächster Titel, je nach App auch vorspulen."""
+        await self._command(self._monitor.adb.key(KEY_NEXT))
+
+    async def async_media_previous_track(self) -> None:
+        """Voriger Titel, je nach App auch zurückspulen."""
+        await self._command(self._monitor.adb.key(KEY_PREVIOUS))
+
+    async def async_media_seek(self, position: float) -> None:
+        """An eine Stelle springen, über den Jellyfin-Server."""
+        if self._jellyfin_id is None:
+            raise HomeAssistantError("Springen geht nur bei Moonfin und Jellyfin")
+        await self.hass.services.async_call(
+            MEDIA_PLAYER_DOMAIN,
+            "media_seek",
+            {"entity_id": self._jellyfin_id, "seek_position": position},
+            blocking=True,
+            context=self._context,
+        )
+        self._monitor.refresh_soon()
+
+    async def async_select_source(self, source: str) -> None:
+        """Eine App starten."""
+        if source not in self._sources:
+            raise HomeAssistantError(f"Unbekannte App: {source}")
+        await self._command(self._monitor.adb.start_app(self._sources[source]))

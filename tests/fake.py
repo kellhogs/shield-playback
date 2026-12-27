@@ -8,9 +8,17 @@ PRIME = "com.amazon.amazonvideo.livingroom"
 
 
 def sess(
-    pkg, code, title=None, active=True, fmt="old", pos=33000, upd=900000, speed=1.0
+    pkg,
+    code,
+    title=None,
+    active=True,
+    fmt="old",
+    pos=33000,
+    upd=900000,
+    speed=1.0,
+    actions=0x37A,
 ):
-    st = f"state=PlaybackState {{state={code}, position={pos}, buffered position=0, speed={speed}, updated={upd}, actions=3, custom actions=[], active item id=-1, error=null}}"
+    st = f"state=PlaybackState {{state={code}, position={pos}, buffered position=0, speed={speed}, updated={upd}, actions={actions}, custom actions=[], active item id=-1, error=null}}"
     if fmt == "new":
         st = st.replace(f"{{state={code},", f"{{state=PLAYING({code}),")
     if code is None:
@@ -48,8 +56,17 @@ class Server:
     def __init__(s):
         s.output = out()
         s.commands = []
+        s.sent = []
         s.conns = []
         s.t0 = time.monotonic()
+
+    def answer(s, command):
+        if b"pm list" in command:
+            return f"package:{NETFLIX}\npackage:{SPOTIFY}\npackage:android\n"
+        if b"dumpsys" not in command:
+            s.sent.append(command.decode().removeprefix("shell:").strip("\0"))
+            return ""
+        return s.render()
 
     def render(s):
         # Die Uhr der Shield läuft wie in echt weiter
@@ -85,7 +102,7 @@ class Server:
                 elif c == A["OPEN"]:
                     s.commands.append(d)
                     send("OKAY", 7, a)
-                    send("WRTE", 7, a, s.render().encode())
+                    send("WRTE", 7, a, s.answer(d).encode())
                     send("CLSE", 7, a)
                 await w.drain()
         except (asyncio.IncompleteReadError, ConnectionError):
