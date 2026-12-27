@@ -1,0 +1,16 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "NVIDIA Shield",
+        "description": "Auf der Shield muss das Netzwerk-Debugging eingeschaltet sein. Fragt der Fernseher, ob Debugging erlaubt werden soll, bestätige das dort innerhalb von 45 Sekunden.",
+        "data": { "host": "IP-Adresse", "port": "ADB-Port" }
+      }
+    },
+    "error": {
+      "cannot_connect": "Die Shield antwortet nicht. Ist sie an und das Netzwerk-Debugging aktiv?",
+      "not_authorized": "Die Verbindung wurde am Fernseher nicht erlaubt. Versuche es erneut und bestätige die Abfrage."
+    },
+    "abort": { "already_configured": "Diese Shield ist schon eingerichtet." }
+  }
+}

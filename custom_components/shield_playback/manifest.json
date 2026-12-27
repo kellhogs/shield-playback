@@ -1,0 +1,14 @@
+{
+  "domain": "shield_playback",
+  "name": "Shield Playback",
+  "after_dependencies": ["androidtv_remote"],
+  "codeowners": ["@kellhogs"],
+  "config_flow": true,
+  "documentation": "https://github.com/kellhogs/shield-playback",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/kellhogs/shield-playback/issues",
+  "loggers": ["custom_components.shield_playback"],
+  "requirements": ["adb-shell[async]>=0.4.4"],
+  "version": "1.0.1"
+}

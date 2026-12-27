@@ -1,0 +1,54 @@
+# Shield Playback
+
+Home Assistant integration that reports reliably whether something is playing on an NVIDIA Shield. It reads the Android media sessions over ADB. No app on the Shield, no MQTT.
+
+*Deutsche Anleitung:*
+
+Meldet Home Assistant, ob auf der NVIDIA Shield etwas läuft, auch bei Apps, die keinen Titel melden (z. B. Netflix). Auf der Shield muss nichts installiert werden, nur das Netzwerk-Debugging (ADB) muss an sein.
+
+## Installation über HACS
+
+1. HACS > drei Punkte > **Benutzerdefinierte Repositories**
+2. `https://github.com/kellhogs/shield-playback` eintragen, Typ **Integration**
+3. **Shield Playback** herunterladen und Home Assistant neu starten
+4. **Einstellungen > Geräte & Dienste > Integration hinzufügen > Shield Playback**
+
+Die Shield muss beim Einrichten an sein. Fragt der Fernseher, ob Debugging erlaubt werden soll, bestätige das dort innerhalb von 45 Sekunden. Ist die Integration „NVIDIA Shield“ schon gekoppelt, wird deren ADB-Schlüssel mitbenutzt.
+
+**Manuell:** den Ordner `custom_components/shield_playback` nach `/config/custom_components/` kopieren und neu starten.
+
+## Zustände
+
+| Zustand | Bedeutung |
+|---|---|
+| `playing` | Eine App spielt ab, auch ohne Titel |
+| `paused` | Die App, die zuletzt gespielt hat, ist pausiert |
+| `buffering` | Wiedergabe startet gerade |
+| `idle` | Shield ist an, es läuft nichts |
+| `off` | Shield ist im Standby |
+| `unavailable` | Seit mindestens 20 Sekunden keine Verbindung |
+
+Attribute:
+
+- `app_id`: App, die abspielt
+- `media_title`: Titel, falls die App einen meldet
+- `foreground_app`: App im Vordergrund
+- `sessions`: alle Media-Sessions, zur Fehlersuche
+
+Alte pausierte Sitzungen anderer Apps werden ignoriert. Abgefragt wird jede Sekunde, im Standby alle 5 Sekunden.
+
+## Grenzen
+
+- Die Integration zeigt nur an und steuert nichts.
+- Netflix gibt weder Titel noch Folge heraus.
+- Ausprobiert mit Netflix auf einer NVIDIA Shield. Andere Apps sollten funktionieren, sind aber noch nicht geprüft.
+
+## Fehlersuche
+
+Gerät öffnen > drei Punkte > **Diagnose herunterladen**. Darin steht die letzte Antwort der Shield. Sie kann Titel der laufenden Medien enthalten, prüfe sie also vor dem Teilen.
+
+ADB gibt weitreichenden Zugriff auf die Shield. Schalte das Netzwerk-Debugging nur in einem Netz ein, dem du vertraust.
+
+---
+
+Unabhängiges Projekt, nicht mit NVIDIA oder Netflix verbunden.
