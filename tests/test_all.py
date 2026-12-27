@@ -341,7 +341,7 @@ def test_system_parser():
 
     from tests.fake import AUDIO, DISPLAY, SYSTEM
 
-    assert y.parse_display(DISPLAY) == y.Display(3840, 2160, 23.976)
+    assert y.parse_display(DISPLAY) == y.Display(3840, 2160, 23.976, "HDR10")
     assert y.parse_display("Unsinn") == y.Display()
     assert y.parse_system(SYSTEM) == y.System(4000000 * 1024, 48.5)
     assert y.parse_system("##DF\n##THERMAL\n##ZONES\n45500\n-127000\n##END") == (
@@ -352,6 +352,23 @@ def test_system_parser():
     assert y.parse_audio(AUDIO.replace("E_AC3", "PCM_16_BIT")) == "PCM 5.1"
     assert y.parse_audio(AUDIO.replace("Standby: no", "Standby: yes")) is None
     assert y.parse_audio("") is None
+    # Echte Ausgabe: TrueHD steckt in einer PCM-Hülle, dahinter alte Einträge
+    truehd = """Output thread 0x1, name AudioOut_ABD, tid 18633, type 1 (DIRECT):
+  Standby: no
+  HAL format: 0x1 (AUDIO_FORMAT_PCM_16_BIT)
+  Channel mask: 0x0000063f (front-left, front-right)
+  Processing format: 0xe000000 (AUDIO_FORMAT_DOLBY_TRUEHD)
+Nvidia Audio HAL HW Device:
+"""
+    assert y.parse_audio(truehd) == "Dolby TrueHD"
+    pcm = truehd.replace("DOLBY_TRUEHD", "PCM_16_BIT")
+    assert y.parse_audio(pcm + AUDIO) == "PCM 7.1"
+    for mode, hdr in (
+        ("ColorMode::SRGB (7)", "SDR"),
+        ("ColorMode::BT2100_PQ (11)", "HDR10"),
+        ("ColorMode::BT2100_HLG (12)", "HLG"),
+    ):
+        assert y.parse_display(f"    Current color mode: {mode}").hdr == hdr
 
 
 async def test_sensors(hass, server):
@@ -377,6 +394,7 @@ async def test_sensors(hass, server):
     assert value("temperature") == "48.5"
     assert float(value("free_storage")) == pytest.approx(4.096)
     assert value("last_boot").startswith("20")
+    assert value("hdr") == "HDR10"
     assert value("sound_mode") == "Dolby Digital Plus"
     assert value("screensaver", "binary_sensor") == "off"
     server.output = out(awake="Dreaming", fg="com.google.android.backdrop")

@@ -27,6 +27,7 @@ async def async_get_config_entry_diagnostics(
         "sound_mode": monitor.sound_mode,
         "system": asdict(monitor.system),
         "sessions": [asdict(s) for s in monitor.sessions],
+        "last_audio": monitor.last_audio.splitlines(),
         "last_output": (monitor.adb.last_output or "").splitlines(),
     }
     raw: dict[str, list[str] | str] = {}

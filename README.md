@@ -59,9 +59,10 @@ Die Lautstärke steuert die Integration nicht. Dafür ist der Verstärker oder F
 ## Weitere Sensoren
 
 - **Auflösung** und **Bildrate** des HDMI-Ausgangs
+- **HDR**: SDR, HDR10 oder HLG. HDR10+ und Dolby Vision sind noch nicht geprüft.
 - **Bildschirmschoner** (an/aus)
 - **Temperatur**, **freier Speicher** und **letzter Neustart**, alle 5 Minuten aktualisiert
-- **Tonmodus**: Format, das die Shield gerade ausgibt, z. B. Dolby Digital Plus oder PCM 5.1
+- **Tonmodus**: Format, das die Shield gerade ausgibt, z. B. Dolby TrueHD, Dolby Digital Plus oder PCM 5.1. Ob darin Atmos steckt, meldet die Shield nicht, das zeigt nur der Receiver.
 - **Tonmodus Receiver** (optional): Modus, mit dem der AV-Receiver den Ton wiedergibt, z. B. Dolby Atmos
 
 Ein Denon- oder Marantz-Receiver aus der Integration "Denon AVR" wird automatisch gefunden und genutzt. Ein anderer Receiver lässt sich in den Einstellungen auswählen, und mit **AV-Receiver nutzen** lässt sich der Sensor abschalten. Ohne Receiver gibt es ihn nicht.

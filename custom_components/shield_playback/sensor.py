@@ -60,6 +60,12 @@ SENSORS = (
         value=lambda monitor: monitor.display.refresh_rate,
     ),
     ShieldSensorDescription(
+        key="hdr",
+        translation_key="hdr",
+        icon="mdi:hdr",
+        value=lambda monitor: monitor.display.hdr,
+    ),
+    ShieldSensorDescription(
         key="sound_mode",
         translation_key="sound_mode",
         icon="mdi:surround-sound",

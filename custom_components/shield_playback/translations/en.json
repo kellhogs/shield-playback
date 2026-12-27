@@ -75,6 +75,9 @@
       },
       "receiver_sound_mode": {
         "name": "Receiver sound mode"
+      },
+      "hdr": {
+        "name": "Dynamic range"
       }
     }
   }

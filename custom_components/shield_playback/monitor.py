@@ -56,6 +56,7 @@ class ShieldMonitor:
         self.installed: set[str] | None = None
         self.dreaming = False
         self.display = Display()
+        self.last_audio = ""
         self.system = System()
         self.sound_mode: str | None = None
         self.booted_at: datetime | None = None
@@ -144,7 +145,8 @@ class ShieldMonitor:
             if now >= self._output_due:
                 self._output_due = now + OUTPUT_EVERY
                 self.display = parse_display(await self.adb.shell(DISPLAY_COMMAND))
-                self.sound_mode = parse_audio(await self.adb.shell(AUDIO_COMMAND))
+                self.last_audio = await self.adb.shell(AUDIO_COMMAND)
+                self.sound_mode = parse_audio(self.last_audio)
             if now >= self._system_due:
                 self._system_due = now + SYSTEM_EVERY
                 self.system = parse_system(await self.adb.shell(SYSTEM_COMMAND))

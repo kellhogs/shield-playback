@@ -7,11 +7,12 @@ from dataclasses import dataclass
 
 DISPLAY_COMMAND = (
     "dumpsys display | grep -E"
-    " 'mActiveModeId|mActiveSfDisplayMode|DisplayModeRecord|supportedModes|modeId'"
+    " 'mActiveModeId|mActiveSfDisplayMode|DisplayModeRecord|supportedModes|modeId';"
+    " dumpsys SurfaceFlinger | grep -m1 'Current color mode'"
 )
 AUDIO_COMMAND = (
     "dumpsys media.audio_flinger"
-    " | grep -E 'Output thread|Standby:|Sample rate:|HAL format:|Channel count:|HAL channel count:'"
+    " | grep -E 'Output thread|Standby:|HAL format:|Processing format:|Channel mask:|HW Device'"
 )
 SYSTEM_COMMAND = (
     "echo '##DF'; df -k /data; echo '##THERMAL';"
@@ -44,8 +45,11 @@ RAW_COMMANDS = {
 _RE_ACTIVE_MODE = re.compile(r"mActiveModeId=(\d+)")
 _RE_MODE_ID = re.compile(r"\bmodeId[ =](\d+)")
 _RE_MODE = re.compile(r"\bid=(\d+), width=(\d+), height=(\d+), fps=([\d.]+)")
-_RE_AUDIO_FORMAT = re.compile(r"HAL format:.*?AUDIO_FORMAT_(\w+)")
-_RE_AUDIO_CHANNELS = re.compile(r"(?<!HAL )Channel count: (\d+)")
+_RE_COLOR_MODE = re.compile(r"Current color mode: (?:ColorMode::)?(\w+)")
+# Bei durchgereichtem Ton meldet "HAL format" nur PCM als Hülle, z. B. bei
+# TrueHD. Das echte Format steht dann in "Processing format".
+_RE_AUDIO_FORMAT = re.compile(r"(?:HAL|Processing) format:.*?AUDIO_FORMAT_(\w+)")
+_RE_AUDIO_CHANNELS = re.compile(r"Channel mask: 0x([0-9a-fA-F]+)")
 _AUDIO_FORMATS = {
     "AC3": "Dolby Digital",
     "E_AC3": "Dolby Digital Plus",
@@ -70,6 +74,7 @@ class Display:
     width: int | None = None
     height: int | None = None
     refresh_rate: float | None = None
+    hdr: str | None = None
 
 
 @dataclass(frozen=True)
@@ -82,29 +87,46 @@ class System:
 
 def parse_display(output: str) -> Display:
     """Aktiven Bildmodus aus `dumpsys display` lesen."""
+    hdr = _parse_hdr(output)
     active = _RE_ACTIVE_MODE.search(output) or _RE_MODE_ID.search(output)
     if not active:
-        return Display()
+        return Display(hdr=hdr)
     for number, width, height, rate in _RE_MODE.findall(output):
         if number == active.group(1):
-            return Display(int(width), int(height), round(float(rate), 3))
-    return Display()
+            return Display(int(width), int(height), round(float(rate), 3), hdr)
+    return Display(hdr=hdr)
+
+
+def _parse_hdr(output: str) -> str | None:
+    """Dynamikumfang aus dem Farbmodus von SurfaceFlinger ableiten."""
+    if not (match := _RE_COLOR_MODE.search(output)):
+        return None
+    mode = match.group(1).upper()
+    if "DOLBY" in mode:
+        return "Dolby Vision"
+    if "HLG" in mode:
+        return "HLG"
+    if "PQ" in mode:
+        return "HDR10"
+    return "SDR"
 
 
 def parse_audio(output: str) -> str | None:
     """Tonformat der gerade aktiven Ausgabe aus `media.audio_flinger` lesen."""
     pcm = None
-    for block in output.split("Output thread")[1:]:
+    # Hinter den laufenden Ausgaben folgt das Protokoll der Hardware
+    threads = output.split("HW Device")[0]
+    for block in threads.split("Output thread")[1:]:
         if "Standby: no" not in block:
             continue
-        found = _RE_AUDIO_FORMAT.search(block)
-        if not found:
+        names = _RE_AUDIO_FORMAT.findall(block)
+        if not names:
             continue
-        name = found.group(1)
-        if not name.startswith("PCM"):
-            return _AUDIO_FORMATS.get(name, name)
+        for name in names:
+            if not name.startswith("PCM"):
+                return _AUDIO_FORMATS.get(name, name)
         channels = _RE_AUDIO_CHANNELS.search(block)
-        count = int(channels.group(1)) if channels else 0
+        count = int(channels.group(1), 16).bit_count() if channels else 0
         if pcm is None or count > pcm:
             pcm = count
     if pcm is None:
